@@ -96,4 +96,12 @@ async function reply(){const b=$('#rb').value.trim();const f=window._pf;if(!b&&!
  const{error}=await sb.rpc('portal_reply',{p_id:TRK.id,p_phone:TRK.phone,p_body:b,p_file_path:fp,p_file_name:fn});
  if(error){const p=$('#pend');if(p)p.remove();$('#rb').value=b;return $('#e2').textContent=/too many/.test(error.message||'')?'أرسلت رسائل كثيرة، حاول بعد قليل':'تعذر إرسال الرسالة، حاول مرة أخرى'}
  $('#e2').textContent='';await loadMsgs()}
+
+/* paste/drop attach */
+(function(){const OK=/^(image\/(png|jpeg|gif|webp)|application\/pdf)$/;
+function pick(fl){for(const f of fl){if(OK.test(f.type)){pickFile({files:[f],value:''});return true}}return false}
+document.addEventListener('paste',e=>{const t=e.target;if(!t||t.id!=='rb')return;const fl=[...(e.clipboardData&&e.clipboardData.files||[])];if(fl.length&&pick(fl))e.preventDefault()});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#app,body')&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!(e.target.closest&&e.target.closest('#app,body')))return;const fl=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(fl.length){e.preventDefault();pick(fl)}});
+})();
 </script></body></html>
