@@ -114,16 +114,20 @@ function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();c
   const x=await sb.from('messages').select('*').order('id');msgs=x.data||[];renderThread(r.id);markRead(r.id)},2000)}}
 function renderThread(id){const el=$('#mth');if(!el)return;const t=msgs.filter(m=>m.request_id===id);
  el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div>${m._file?`<div class="sm">📎 ${esc(m._file)}</div>`:''}${fhtml(m)}<span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='employee'?(m.read_by_customer?' · ✓✓ قرأها العميل':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>';
- el.scrollTop=el.scrollHeight}
-const FURL=p=>'https://aixjuubcuxkcjwpurwse.supabase.co/storage/v1/object/public/chat/'+p;
-function fhtml(m){if(!m.file_path)return'';const u=FURL(m.file_path);const ext=(m.file_path.split('.').pop()||'').toLowerCase();if(['png','jpg','jpeg','gif','webp'].includes(ext))return`<a href="${u}" target="_blank"><img src="${u}" style="max-width:180px;max-height:140px;border-radius:8px;display:block;margin-top:4px" alt=""></a>`;return`<a href="${u}" target="_blank" style="display:inline-block;margin-top:4px">📎 ${esc(m.file_name||'ملف مرفق')}</a>`}
+ hydrate(id);el.scrollTop=el.scrollHeight}
+const FN='https://aixjuubcuxkcjwpurwse.supabase.co/functions/v1/chat-file',PKEY='sb_publishable_vhXredrDYN9uqQiQ9Jbndw_4dILGHqe',_fu={};
+async function cf(b){const h={'Content-Type':'application/json',apikey:PKEY};h.Authorization='Bearer '+(await sb.auth.getSession()).data.session.access_token; const r=await fetch(FN,{method:'POST',headers:h,body:JSON.stringify(b)});let j={};try{j=await r.json()}catch(e){}return j}
+async function fileUrl(rid,p){const c=_fu[p];if(c&&Date.now()-c.t<240000)return c.u;const j=await cf({action:'sign',request_id:rid,path:p});if(!j.url)return null;_fu[p]={u:j.url,t:Date.now()};return j.url}
+async function upFile(rid,f){const ext=(f.name.split('.').pop()||'bin').toLowerCase();const j=await cf({action:'upload',request_id:rid,ext});if(!j.token)return null;const{error}=await sb.storage.from('chat-private').uploadToSignedUrl(j.path,j.token,f);return error?null:j.path}
+function hydrate(rid){document.querySelectorAll('a.fl').forEach(async a=>{const u=await fileUrl(rid,a.dataset.fp);if(!u)return;if(a.getAttribute('href')!==u)a.href=u;const i=a.querySelector('img');if(i&&i.getAttribute('src')!==u)i.src=u})}
+function fhtml(m){if(!m.file_path)return'';const c=_fu[m.file_path],u=c&&Date.now()-c.t<240000?c.u:'';const ext=(m.file_path.split('.').pop()||'').toLowerCase();const fp=esc(m.file_path);if(['png','jpg','jpeg','gif','webp'].includes(ext))return`<a class="fl" data-fp="${fp}" href="${u||'#'}" target="_blank"><img ${u?`src="${u}"`:''} style="max-width:180px;max-height:140px;min-width:40px;min-height:40px;border-radius:8px;display:block;margin-top:4px" alt=""></a>`;return`<a class="fl" data-fp="${fp}" href="${u||'#'}" target="_blank" style="display:inline-block;margin-top:4px">📎 ${esc(m.file_name||'ملف مرفق')}</a>`}
 function pickAFile(inp){const f=inp.files[0];inp.value='';if(!f)return;if(f.size>5242880)return alert('الملف أكبر من 5 ميجا');window._af=f;$('#afchip').innerHTML=`<span class="sm" style="display:inline-flex;align-items:center;gap:6px;background:#eef4ff;border-radius:8px;padding:4px 8px;margin-top:6px">📎 ${esc(f.name)} <a href="#" onclick="clearAChip();return false" style="color:#c00">✕</a></span>`}
 function clearAChip(){window._af=null;const c=$('#afchip');if(c)c.innerHTML=''}
 async function sendMsg(id){const inp=$('#min');const v=inp.value.trim();const f=window._af;if(!v&&!f)return;
  inp.value='';clearAChip();
  const tmp={id:'p'+Date.now(),request_id:id,sender:'employee',body:v,created_at:new Date().toISOString(),read_by_customer:false,_file:f?f.name:null};msgs.push(tmp);renderThread(id);
  let fp=null,fn=null;
- if(f){const ext=(f.name.split('.').pop()||'bin').toLowerCase();fp=id+'/'+crypto.randomUUID()+'.'+ext;const{error:ue}=await sb.storage.from('chat').upload(fp,f);if(ue){msgs=msgs.filter(x=>x!==tmp);renderThread(id);return alert('تعذر رفع الملف')}fn=f.name}
+ if(f){fp=await upFile(id,f);if(!fp){msgs=msgs.filter(x=>x!==tmp);renderThread(id);return alert('تعذر رفع الملف')}fn=f.name}
  const{error}=await sb.from('messages').insert({request_id:id,sender:'employee',body:v,file_path:fp,file_name:fn});
  if(error){msgs=msgs.filter(x=>x!==tmp);renderThread(id);return alert('تعذر الإرسال: '+error.message)}
  const m=await sb.from('messages').select('*').order('id');msgs=m.data||[];renderThread(id)}
