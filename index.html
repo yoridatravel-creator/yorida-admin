@@ -104,7 +104,7 @@ function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();c
  ${r?`<h3 style="margin-top:18px">مراسلات العميل</h3><div id="mth"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="min" maxlength="500" placeholder="رسالة تظهر للعميل في بوابة المتابعة..."><button class="btn" style="white-space:nowrap" onclick="sendMsg(${r.id})">إرسال</button></div>`:''}
  <div class="err" id="f_err"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="saveReq(${id||'null'})">حفظ</button><button class="btn o" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;document.body.appendChild(m);if(r){renderThread(r.id);markRead(r.id);
  clearInterval(window._mpoll);window._mpoll=setInterval(async()=>{if(!document.body.contains(m)){clearInterval(window._mpoll);return}
-  const x=await sb.from('messages').select('*').order('id');msgs=x.data||[];renderThread(r.id);markRead(r.id)},8000)}}
+  const x=await sb.from('messages').select('*').order('id');msgs=x.data||[];renderThread(r.id);markRead(r.id)},5000)}}
 function renderThread(id){const el=$('#mth');if(!el)return;const t=msgs.filter(m=>m.request_id===id);
  el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='employee'?(m.read_by_customer?' · ✓✓ قرأها العميل':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>';
  el.scrollTop=el.scrollHeight}
