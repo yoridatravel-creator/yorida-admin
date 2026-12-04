@@ -139,5 +139,12 @@ async function saveReq(id){const g=s=>{const e=$(s);return e?e.value:undefined};
   if(p.status==='done'&&(p.sale_amount==null)&&!confirm('لم تُدخل مبلغ البيع. متابعة بدون مبلغ؟'))return}
  const q=id?sb.from('requests').update(p).eq('id',id):sb.from('requests').insert({...p,source:'manual'});
  const{error}=await q;if(error)return $('#f_err').textContent='تعذر الحفظ: '+error.message;document.querySelector('.modal').remove();await load();render()}
+/* paste/drop attach */
+(function(){const OK=/^(image\/(png|jpeg|gif|webp)|application\/pdf)$/;
+function pick(fl){for(const f of fl){if(OK.test(f.type)){pickAFile({files:[f],value:''});return true}}return false}
+document.addEventListener('paste',e=>{const t=e.target;if(!t||t.id!=='min')return;const fl=[...(e.clipboardData&&e.clipboardData.files||[])];if(fl.length&&pick(fl))e.preventDefault()});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('.modal')&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!(e.target.closest&&e.target.closest('.modal')))return;const fl=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(fl.length){e.preventDefault();pick(fl)}});
+})();
 init();
 </script></body></html>
