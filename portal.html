@@ -70,7 +70,7 @@ async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const id=
  if(!id)return $('#e2').textContent='اكتب رقم الطلب';const{data,error}=await sb.rpc('portal_track',{p_id:id,p_phone:$('#tph').value});
  if(error)return $('#e2').textContent='تعذر البحث، حاول مرة أخرى';if(!data||!data.length)return $('#e2').textContent='لم نجد طلباً بهذه البيانات، تأكد من الرقمين';
  const r=data[0];const k={new:0,in_progress:1,done:2}[r.status];const L=['تم استلام الطلب','جاري المتابعة','تم'];
- TRK={id,phone:$('#tph').value};clearInterval(window._poll);window._poll=setInterval(loadMsgs,5000);
+ TRK={id,phone:$('#tph').value};clearInterval(window._poll);window._poll=setInterval(()=>{if(!document.hidden)loadMsgs()},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadMsgs()});
  $('#tres').innerHTML=`<div style="margin-top:16px"><b>طلب #${r.id}</b> <span class="sm">(${SV[r.service]||''}، ${new Date(r.created_at).toLocaleDateString('ar-EG')})</span><div class="steps">${L.map((t,i)=>`<div class="${i<=k?'on':''}">${t}</div>`).join('')}</div>
  <div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>الرسائل</b><div id="msgs"></div>
  <div style="display:flex;gap:8px;margin-top:8px"><input id="rb" maxlength="500" placeholder="اكتب ردك للموظف..."><button class="btn" style="white-space:nowrap" onclick="reply()">إرسال</button></div></div></div>`;
@@ -79,7 +79,8 @@ async function loadMsgs(){if(!TRK)return;const{data,error}=await sb.rpc('portal_
  box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='customer'?'أنت':'يوريدا'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='customer'?(m.read_by_employee?' · ✓✓ تمت القراءة':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm" style="margin:8px 0">لا توجد رسائل بعد</div>';
  box.scrollTop=box.scrollHeight}
 async function reply(){const b=$('#rb').value.trim();if(!b)return;$('#rb').value='';
+ const box=$('#msgs');if(box){const d=document.createElement('div');d.className='msg me';d.id='pend';d.innerHTML=`<div>${esc(b)}</div><span class="sm">جارٍ الإرسال...</span>`;box.appendChild(d);box.scrollTop=box.scrollHeight}
  const{error}=await sb.rpc('portal_reply',{p_id:TRK.id,p_phone:TRK.phone,p_body:b});
- if(error){$('#rb').value=b;return $('#e2').textContent=/too many/.test(error.message||'')?'أرسلت رسائل كثيرة، حاول بعد قليل':'تعذر إرسال الرسالة، حاول مرة أخرى'}
+ if(error){const p=$('#pend');if(p)p.remove();$('#rb').value=b;return $('#e2').textContent=/too many/.test(error.message||'')?'أرسلت رسائل كثيرة، حاول بعد قليل':'تعذر إرسال الرسالة، حاول مرة أخرى'}
  $('#e2').textContent='';await loadMsgs()}
 </script></body></html>
