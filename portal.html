@@ -73,14 +73,20 @@ async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const id=
  TRK={id,phone:$('#tph').value};clearInterval(window._poll);window._poll=setInterval(()=>{if(!document.hidden)loadMsgs()},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadMsgs()});
  $('#tres').innerHTML=`<div style="margin-top:16px"><b>طلب #${r.id}</b> <span class="sm">(${SV[r.service]||''}، ${new Date(r.created_at).toLocaleDateString('ar-EG')})</span><div class="steps">${L.map((t,i)=>`<div class="${i<=k?'on':''}">${t}</div>`).join('')}</div>
  <div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>الرسائل</b><div id="msgs"></div>
- <div style="display:flex;gap:8px;margin-top:8px"><input id="rb" maxlength="500" placeholder="اكتب ردك للموظف..."><button class="btn" style="white-space:nowrap" onclick="reply()">إرسال</button></div></div></div>`;
+ <div id="fchip"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="rb" maxlength="500" placeholder="اكتب ردك للموظف..."><input type="file" id="rfile" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" style="display:none" onchange="pickFile(this)"><button class="btn o" style="white-space:nowrap" title="إرفاق صورة أو ملف" onclick="$('#rfile').click()">📎</button><button class="btn" style="white-space:nowrap" onclick="reply()">إرسال</button></div></div></div>`;
  await loadMsgs()}
 async function loadMsgs(){if(!TRK)return;const{data,error}=await sb.rpc('portal_messages',{p_id:TRK.id,p_phone:TRK.phone});if(error)return;const box=$('#msgs');if(!box)return;
- box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='customer'?'أنت':'يوريدا'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='customer'?(m.read_by_employee?' · ✓✓ تمت القراءة':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm" style="margin:8px 0">لا توجد رسائل بعد</div>';
+ box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div>${fhtml(m)}<span class="sm">${m.sender==='customer'?'أنت':'يوريدا'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='customer'?(m.read_by_employee?' · ✓✓ تمت القراءة':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm" style="margin:8px 0">لا توجد رسائل بعد</div>';
  box.scrollTop=box.scrollHeight}
-async function reply(){const b=$('#rb').value.trim();if(!b)return;$('#rb').value='';
- const box=$('#msgs');if(box){const d=document.createElement('div');d.className='msg me';d.id='pend';d.innerHTML=`<div>${esc(b)}</div><span class="sm">جارٍ الإرسال...</span>`;box.appendChild(d);box.scrollTop=box.scrollHeight}
- const{error}=await sb.rpc('portal_reply',{p_id:TRK.id,p_phone:TRK.phone,p_body:b});
+const FURL=p=>'https://aixjuubcuxkcjwpurwse.supabase.co/storage/v1/object/public/chat/'+p;
+function fhtml(m){if(!m.file_path)return'';const u=FURL(m.file_path);const ext=(m.file_path.split('.').pop()||'').toLowerCase();if(['png','jpg','jpeg','gif','webp'].includes(ext))return`<a href="${u}" target="_blank"><img src="${u}" style="max-width:180px;max-height:140px;border-radius:8px;display:block;margin-top:4px" alt=""></a>`;return`<a href="${u}" target="_blank" style="display:inline-block;margin-top:4px">📎 ${esc(m.file_name||'ملف مرفق')}</a>`}
+function pickFile(inp){const f=inp.files[0];inp.value='';if(!f)return;if(f.size>5242880)return $('#e2').textContent='الملف أكبر من 5 ميجا';window._pf=f;$('#fchip').innerHTML=`<span class="sm" style="display:inline-flex;align-items:center;gap:6px;background:#eef4ff;border-radius:8px;padding:4px 8px;margin-top:6px">📎 ${esc(f.name)} <a href="#" onclick="clearChip();return false" style="color:#c00">✕</a></span>`}
+function clearChip(){window._pf=null;const c=$('#fchip');if(c)c.innerHTML=''}
+async function reply(){const b=$('#rb').value.trim();const f=window._pf;if(!b&&!f)return;$('#rb').value='';clearChip();
+ const box=$('#msgs');if(box){const d=document.createElement('div');d.className='msg me';d.id='pend';d.innerHTML=`<div>${esc(b)}</div>${f?`<div class="sm">📎 ${esc(f.name)}</div>`:''}<span class="sm">جارٍ الإرسال...</span>`;box.appendChild(d);box.scrollTop=box.scrollHeight}
+ let fp=null,fn=null;
+ if(f){const ext=(f.name.split('.').pop()||'bin').toLowerCase();fp=TRK.id+'/'+crypto.randomUUID()+'.'+ext;const{error:ue}=await sb.storage.from('chat').upload(fp,f);if(ue){const p=$('#pend');if(p)p.remove();$('#rb').value=b;return $('#e2').textContent='تعذر رفع الملف، حاول مرة أخرى'}fn=f.name}
+ const{error}=await sb.rpc('portal_reply',{p_id:TRK.id,p_phone:TRK.phone,p_body:b,p_file_path:fp,p_file_name:fn});
  if(error){const p=$('#pend');if(p)p.remove();$('#rb').value=b;return $('#e2').textContent=/too many/.test(error.message||'')?'أرسلت رسائل كثيرة، حاول بعد قليل':'تعذر إرسال الرسالة، حاول مرة أخرى'}
  $('#e2').textContent='';await loadMsgs()}
 </script></body></html>
