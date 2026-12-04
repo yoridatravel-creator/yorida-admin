@@ -41,6 +41,9 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 .box{background:#fff;border-radius:16px;box-shadow:0 10px 50px rgba(30,51,88,.15);padding:26px}.ok{background:#d7f0e2;color:#116b3f;border-radius:10px;padding:16px;margin-top:14px}.hp{position:absolute;left:-9999px}
 .big{font-size:34px;font-weight:900;color:var(--navy)}.steps{display:flex;gap:6px;margin:16px 0}.steps div{flex:1;text-align:center;padding:10px 4px;border-radius:10px;background:#eef2f8;color:var(--muted);font-size:13px}.steps .on{background:var(--accent);color:#fff;font-weight:700}
 .wa{display:inline-block;margin-top:14px;color:#128c7e;font-weight:700;text-decoration:none}
+.msg{max-width:85%;background:#eef2f8;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:14px}
+.msg.me{background:var(--accent);color:#fff;margin-right:auto}
+.msg .sm{opacity:.75;display:block;margin-top:2px}
 </style></head><body><div class="pw"><div class="hd"><h1>YORIDA</h1><p>يوريدا للسفر والسياحة، ابعت طلبك وتابعه من هنا</p></div>
 <div class="tabs2"><button class="tab on" id="t1" onclick="tab(1)">إرسال طلب</button><button class="tab" id="t2" onclick="tab(2)">متابعة طلب</button></div>
 <div class="box" id="p1"><label>الاسم</label><input id="n" maxlength="100"><div class="row2"><div><label>رقم الجوال</label><input id="ph" dir="ltr" inputmode="tel" placeholder="05xxxxxxxx"></div><div><label>الخدمة</label><select id="sv"><option value="flight">طيران</option><option value="hotel">فنادق</option><option value="visa">تأشيرة</option><option value="makkah">مكة والمدينة</option><option value="other">أخرى</option></select></div></div>
@@ -50,7 +53,7 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 <div class="box hide" id="p2"><div class="row2"><div><label>رقم الطلب</label><input id="tid" inputmode="numeric" dir="ltr"></div><div><label>رقم الجوال المسجل</label><input id="tph" dir="ltr" inputmode="tel"></div></div><div class="err" id="e2"></div><button class="btn" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="track()">عرض حالة الطلب</button><div id="tres"></div></div></div>
 <script>
 const sb=supabase.createClient('https://aixjuubcuxkcjwpurwse.supabase.co','sb_publishable_vhXredrDYN9uqQiQ9Jbndw_4dILGHqe');
-const $=s=>document.querySelector(s);const SV={flight:'طيران',hotel:'فندق',visa:'تأشيرة',makkah:'مكة والمدينة',other:'أخرى'};
+const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));let TRK=null;const SV={flight:'طيران',hotel:'فندق',visa:'تأشيرة',makkah:'مكة والمدينة',other:'أخرى'};
 function tab(n){$('#p1').classList.toggle('hide',n!==1);$('#p2').classList.toggle('hide',n!==2);$('#t1').classList.toggle('on',n===1);$('#t2').classList.toggle('on',n===2)}
 async function send(){$('#e1').textContent='';if($('#web').value)return;const n=$('#n').value.trim(),ph=$('#ph').value.trim();
  if(n.length<2)return $('#e1').textContent='اكتب اسمك';if(ph.replace(/\D/g,'').length<8)return $('#e1').textContent='اكتب رقم جوال صحيح';
@@ -66,5 +69,15 @@ async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const id=
  if(!id)return $('#e2').textContent='اكتب رقم الطلب';const{data,error}=await sb.rpc('portal_track',{p_id:id,p_phone:$('#tph').value});
  if(error)return $('#e2').textContent='تعذر البحث، حاول مرة أخرى';if(!data||!data.length)return $('#e2').textContent='لم نجد طلباً بهذه البيانات، تأكد من الرقمين';
  const r=data[0];const k={new:0,in_progress:1,done:2}[r.status];const L=['تم استلام الطلب','جاري المتابعة','تم'];
- $('#tres').innerHTML=`<div style="margin-top:16px"><b>طلب #${r.id}</b> <span class="sm">(${SV[r.service]||''}، ${new Date(r.created_at).toLocaleDateString('ar-EG')})</span><div class="steps">${L.map((t,i)=>`<div class="${i<=k?'on':''}">${t}</div>`).join('')}</div></div>`}
+ TRK={id,phone:$('#tph').value};
+ $('#tres').innerHTML=`<div style="margin-top:16px"><b>طلب #${r.id}</b> <span class="sm">(${SV[r.service]||''}، ${new Date(r.created_at).toLocaleDateString('ar-EG')})</span><div class="steps">${L.map((t,i)=>`<div class="${i<=k?'on':''}">${t}</div>`).join('')}</div>
+ <div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>الرسائل</b><div id="msgs"></div>
+ <div style="display:flex;gap:8px;margin-top:8px"><input id="rb" maxlength="500" placeholder="اكتب ردك للموظف..."><button class="btn" style="white-space:nowrap" onclick="reply()">إرسال</button></div></div></div>`;
+ await loadMsgs()}
+async function loadMsgs(){const{data,error}=await sb.rpc('portal_messages',{p_id:TRK.id,p_phone:TRK.phone});if(error)return;const box=$('#msgs');if(!box)return;
+ box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='customer'?'أنت':'يوريدا'} · ${new Date(m.created_at).toLocaleString('ar-EG')}</span></div>`).join(''):'<div class="sm" style="margin:8px 0">لا توجد رسائل بعد</div>'}
+async function reply(){const b=$('#rb').value.trim();if(!b)return;$('#rb').value='';
+ const{error}=await sb.rpc('portal_reply',{p_id:TRK.id,p_phone:TRK.phone,p_body:b});
+ if(error){$('#rb').value=b;return $('#e2').textContent=/too many/.test(error.message||'')?'أرسلت رسائل كثيرة، حاول بعد قليل':'تعذر إرسال الرسالة، حاول مرة أخرى'}
+ $('#e2').textContent='';await loadMsgs()}
 </script></body></html>
