@@ -101,17 +101,24 @@ function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();c
  <div class="row2"><div><label>المسافرون</label><input id="f_trav" value="${esc(r?.travelers)}" ${full?'':'disabled'}></div><div><label>تاريخ السفر</label><input id="f_date" value="${esc(r?.travel_date)}" ${full?'':'disabled'}></div></div>
  ${o?`<label>الموظف المسؤول</label><select id="f_asg"><option value="">غير مسند</option>${emps.map(p=>`<option value="${p.id}" ${r?.assigned_to===p.id?'selected':''}>${esc(p.full_name||p.email)}</option>`).join('')}</select>`:''}
  ${r?`<div class="row2"><div><label>الحالة</label><select id="f_status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></div><div><label>مبلغ البيع (ر.س)</label><input id="f_sale" type="number" step="0.01" value="${r.sale_amount??''}"></div></div><label>ملاحظات</label><textarea id="f_notes" rows="2">${esc(r.notes)}</textarea>`:''}
- ${r?`<h3 style="margin-top:18px">مراسلات العميل</h3><div id="mth"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="min" maxlength="500" placeholder="رسالة تظهر للعميل في بوابة المتابعة..."><button class="btn" style="white-space:nowrap" onclick="sendMsg(${r.id})">إرسال</button></div>`:''}
+ ${r?`<h3 style="margin-top:18px">مراسلات العميل</h3><div id="mth"></div><div id="afchip"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="min" maxlength="500" placeholder="رسالة تظهر للعميل في بوابة المتابعة..."><input type="file" id="afile" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" style="display:none" onchange="pickAFile(this)"><button class="btn o" style="white-space:nowrap" title="إرفاق صورة أو ملف" onclick="$('#afile').click()">📎</button><button class="btn" style="white-space:nowrap" onclick="sendMsg(${r.id})">إرسال</button></div>`:''}
  <div class="err" id="f_err"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="saveReq(${id||'null'})">حفظ</button><button class="btn o" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;document.body.appendChild(m);if(r){renderThread(r.id);markRead(r.id);
  clearInterval(window._mpoll);window._mpoll=setInterval(async()=>{if(!document.body.contains(m)){clearInterval(window._mpoll);return}if(document.hidden)return
   const x=await sb.from('messages').select('*').order('id');msgs=x.data||[];renderThread(r.id);markRead(r.id)},2000)}}
 function renderThread(id){const el=$('#mth');if(!el)return;const t=msgs.filter(m=>m.request_id===id);
- el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='employee'?(m.read_by_customer?' · ✓✓ قرأها العميل':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>';
+ el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div>${m._file?`<div class="sm">📎 ${esc(m._file)}</div>`:''}${fhtml(m)}<span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='employee'?(m.read_by_customer?' · ✓✓ قرأها العميل':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>';
  el.scrollTop=el.scrollHeight}
-async function sendMsg(id){const inp=$('#min');const v=inp.value.trim();if(!v)return;
- inp.value='';msgs.push({id:'p'+Date.now(),request_id:id,sender:'employee',body:v,created_at:new Date().toISOString(),read_by_customer:false});renderThread(id);
- const{error}=await sb.from('messages').insert({request_id:id,sender:'employee',body:v});
- if(error){msgs=msgs.filter(x=>x.body!==v||x.sender!=='employee'||x.request_id!==id);renderThread(id);return alert('تعذر الإرسال: '+error.message)}
+const FURL=p=>'https://aixjuubcuxkcjwpurwse.supabase.co/storage/v1/object/public/chat/'+p;
+function fhtml(m){if(!m.file_path)return'';const u=FURL(m.file_path);const ext=(m.file_path.split('.').pop()||'').toLowerCase();if(['png','jpg','jpeg','gif','webp'].includes(ext))return`<a href="${u}" target="_blank"><img src="${u}" style="max-width:180px;max-height:140px;border-radius:8px;display:block;margin-top:4px" alt=""></a>`;return`<a href="${u}" target="_blank" style="display:inline-block;margin-top:4px">📎 ${esc(m.file_name||'ملف مرفق')}</a>`}
+function pickAFile(inp){const f=inp.files[0];inp.value='';if(!f)return;if(f.size>5242880)return alert('الملف أكبر من 5 ميجا');window._af=f;$('#afchip').innerHTML=`<span class="sm" style="display:inline-flex;align-items:center;gap:6px;background:#eef4ff;border-radius:8px;padding:4px 8px;margin-top:6px">📎 ${esc(f.name)} <a href="#" onclick="clearAChip();return false" style="color:#c00">✕</a></span>`}
+function clearAChip(){window._af=null;const c=$('#afchip');if(c)c.innerHTML=''}
+async function sendMsg(id){const inp=$('#min');const v=inp.value.trim();const f=window._af;if(!v&&!f)return;
+ inp.value='';clearAChip();
+ const tmp={id:'p'+Date.now(),request_id:id,sender:'employee',body:v,created_at:new Date().toISOString(),read_by_customer:false,_file:f?f.name:null};msgs.push(tmp);renderThread(id);
+ let fp=null,fn=null;
+ if(f){const ext=(f.name.split('.').pop()||'bin').toLowerCase();fp=id+'/'+crypto.randomUUID()+'.'+ext;const{error:ue}=await sb.storage.from('chat').upload(fp,f);if(ue){msgs=msgs.filter(x=>x!==tmp);renderThread(id);return alert('تعذر رفع الملف')}fn=f.name}
+ const{error}=await sb.from('messages').insert({request_id:id,sender:'employee',body:v,file_path:fp,file_name:fn});
+ if(error){msgs=msgs.filter(x=>x!==tmp);renderThread(id);return alert('تعذر الإرسال: '+error.message)}
  const m=await sb.from('messages').select('*').order('id');msgs=m.data||[];renderThread(id)}
 async function markRead(id){await sb.from('messages').update({read_by_employee:true}).eq('request_id',id).eq('sender','customer').eq('read_by_employee',false);
  const m=await sb.from('messages').select('*').order('id');msgs=m.data||[]}
