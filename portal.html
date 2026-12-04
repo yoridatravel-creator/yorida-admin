@@ -46,7 +46,7 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 <div class="box" id="p1"><label>الاسم</label><input id="n" maxlength="100"><div class="row2"><div><label>رقم الجوال</label><input id="ph" dir="ltr" inputmode="tel" placeholder="05xxxxxxxx"></div><div><label>الخدمة</label><select id="sv"><option value="flight">طيران</option><option value="hotel">فنادق</option><option value="visa">تأشيرة</option><option value="makkah">مكة والمدينة</option><option value="other">أخرى</option></select></div></div>
 <label>تفاصيل الطلب (من أين إلى أين، المدينة، ...)</label><textarea id="dt" rows="3" maxlength="1000"></textarea>
 <div class="row2"><div><label>التواريخ</label><input id="dd" maxlength="100" placeholder="مثال: ذهاب 25 ديسمبر وعودة 5 يناير"></div><div><label>عدد المسافرين</label><input id="tr" maxlength="100" placeholder="مثال: 2 بالغين وطفل"></div></div>
-<input class="hp" id="web" tabindex="-1" autocomplete="off"><div class="err" id="e1"></div><button class="btn" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="send()">إرسال الطلب</button><div id="res"></div></div>
+<input class="hp" id="web" tabindex="-1" autocomplete="off"><div class="err" id="e1"></div><button class="btn" id="sb1" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="send()">إرسال الطلب</button><div id="res"></div></div>
 <div class="box hide" id="p2"><div class="row2"><div><label>رقم الطلب</label><input id="tid" inputmode="numeric" dir="ltr"></div><div><label>رقم الجوال المسجل</label><input id="tph" dir="ltr" inputmode="tel"></div></div><div class="err" id="e2"></div><button class="btn" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="track()">عرض حالة الطلب</button><div id="tres"></div></div></div>
 <script>
 const sb=supabase.createClient('https://aixjuubcuxkcjwpurwse.supabase.co','sb_publishable_vhXredrDYN9uqQiQ9Jbndw_4dILGHqe');
@@ -54,8 +54,12 @@ const $=s=>document.querySelector(s);const SV={flight:'طيران',hotel:'فند
 function tab(n){$('#p1').classList.toggle('hide',n!==1);$('#p2').classList.toggle('hide',n!==2);$('#t1').classList.toggle('on',n===1);$('#t2').classList.toggle('on',n===2)}
 async function send(){$('#e1').textContent='';if($('#web').value)return;const n=$('#n').value.trim(),ph=$('#ph').value.trim();
  if(n.length<2)return $('#e1').textContent='اكتب اسمك';if(ph.replace(/\D/g,'').length<8)return $('#e1').textContent='اكتب رقم جوال صحيح';
- const{data,error}=await sb.rpc('portal_submit',{p_name:n,p_phone:ph,p_service:$('#sv').value,p_details:$('#dt').value,p_travelers:$('#tr').value,p_date:$('#dd').value});
- if(error)return $('#e1').textContent=/too many|busy/.test(error.message)?'تم إرسال طلبات كثيرة، حاول بعد قليل':'تعذر إرسال الطلب، حاول مرة أخرى';
+ const b=$('#sb1');b.disabled=true;const args={p_name:n,p_phone:ph,p_service:$('#sv').value,p_details:$('#dt').value,p_travelers:$('#tr').value,p_date:$('#dd').value};
+ let data=null,error=null;
+ for(let i=0;i<3;i++){try{const r=await sb.rpc('portal_submit',args);data=r.data;error=r.error;if(!error)break;}catch(e){error=e}
+  if(i<2)await new Promise(res=>setTimeout(res,1500));}
+ b.disabled=false;
+ if(error)return $('#e1').textContent=/too many|busy/.test(error.message||'')?'تم إرسال طلبات كثيرة، حاول بعد قليل':'تعذر الإرسال، تأكد من اتصالك بالإنترنت وحاول مرة أخرى';
  $('#res').innerHTML=`<div class="ok">تم استلام طلبك ✅<div class="big">#${data}</div>احتفظ برقم الطلب مع رقم جوالك لمتابعة حالته. سيتواصل معك مستشار السفر قريباً.</div>`;
  ['n','ph','dt','dd','tr'].forEach(i=>$('#'+i).value='')}
 async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const id=parseInt($('#tid').value.replace(/\D/g,''));
