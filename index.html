@@ -34,6 +34,9 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hide{display:none}
 .top .user{cursor:default}.sm{font-size:12px;color:var(--muted)}
 @media(max-width:800px){.aside{position:static;width:auto}.main{margin:0}.g4{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}.wrap{padding:16px}table{display:block;overflow-x:auto}}
+.msg{max-width:85%;background:#eef2f8;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:14px}
+.msg.me{background:var(--accent);color:#fff;margin-right:auto}
+.msg .sm{opacity:.75;display:block;margin-top:2px}
 </style></head><body>
 <div id="app"></div>
 <script>
@@ -41,7 +44,7 @@ const SB_URL='https://aixjuubcuxkcjwpurwse.supabase.co',SB_KEY='sb_publishable_v
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const ST={new:['جديد','new'],in_progress:['جاري المتابعة','prog'],done:['تم','done']};
 const SV={flight:'طيران',hotel:'فندق',visa:'تأشيرة',makkah:'مكة والمدينة',other:'أخرى'};
-let me=null,profiles=[],reqs=[],page='home',filter='all';
+let me=null,profiles=[],reqs=[],msgs=[],page='home',filter='all';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('en-US');
 const pname=id=>{const p=profiles.find(x=>x.id===id);return p?(p.full_name||p.email):'غير مسند'};
@@ -58,7 +61,8 @@ async function boot(){const{data:{user}}=await sb.auth.getUser();
  if(!me||!me.active){await sb.auth.signOut();return loginView('الحساب غير مفعل')}
  page=isOwner()?'home':'mine';await load();render()}
 async function load(){const r=await sb.from('requests').select('*').order('created_at',{ascending:false});reqs=r.data||[];
- const p=await sb.from('profiles').select('*');profiles=p.data||[]}
+ const p=await sb.from('profiles').select('*');profiles=p.data||[];
+ const m=await sb.from('messages').select('*').order('id');msgs=m.data||[]}
 function nav(){const o=isOwner();const it=o?[['home','▤','لوحة التحكم'],['all','✉','كل الطلبات'],['perf','▥','أداء الموظفين'],['team','☺','الموظفون']]:[['mine','✉','طلباتي']];
  return it.map(([k,i,t])=>`<li class="${page===k?'on':''}" onclick="go('${k}')"><span>${i}</span>${t}</li>`).join('')}
 function go(p){page=p;filter='all';render()}
@@ -67,9 +71,10 @@ function render(){$('#app').innerHTML=`<div class="aside"><div class="brand">YOR
  ({home,all:allv,mine,perf,team})[page]()}
 const stat=(ic,n,l)=>`<div class="card stat"><div class="ic">${ic}</div><div><b>${n}</b><span>${l}</span></div></div>`;
 const badge=s=>`<span class="b ${ST[s][1]}">${ST[s][0]}</span>`;
+const unread=id=>{const n=msgs.filter(x=>x.request_id===id&&x.sender==='customer'&&!x.read_by_employee).length;return n?` <span class="b" style="background:#fde2e2;color:var(--red)">${n} رسالة</span>`:''};
 const mine_=()=>isOwner()?reqs:reqs.filter(r=>r.assigned_to===me.id);
 function table(list,own){return `<table><tr><th>#</th><th>العميل</th><th>الخدمة</th><th>التفاصيل</th><th>الحالة</th>${own?'<th>الموظف</th>':''}<th>التاريخ</th></tr>`+
- (list.length?list.map(r=>`<tr class="tr" onclick="openReq(${r.id})"><td>${r.id}</td><td>${esc(r.customer_name)}<div class="sm" dir="ltr" style="text-align:right">${esc(r.phone)}</div></td><td>${SV[r.service]||''}</td><td>${esc(r.details)}</td><td>${badge(r.status)}</td>${own?`<td>${esc(pname(r.assigned_to))}</td>`:''}<td class="sm">${new Date(r.created_at).toLocaleDateString('ar-EG')}</td></tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">لا توجد طلبات</td></tr>`)+'</table>'}
+ (list.length?list.map(r=>`<tr class="tr" onclick="openReq(${r.id})"><td>${r.id}</td><td>${esc(r.customer_name)}${unread(r.id)}<div class="sm" dir="ltr" style="text-align:right">${esc(r.phone)}</div></td><td>${SV[r.service]||''}</td><td>${esc(r.details)}</td><td>${badge(r.status)}</td>${own?`<td>${esc(pname(r.assigned_to))}</td>`:''}<td class="sm">${new Date(r.created_at).toLocaleDateString('ar-EG')}</td></tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">لا توجد طلبات</td></tr>`)+'</table>'}
 function home(){const n=s=>reqs.filter(r=>r.status===s).length;const un=reqs.filter(r=>!r.assigned_to).length;const sales=reqs.reduce((a,r)=>a+Number(r.sale_amount||0),0);
  $('#wrap').innerHTML=`<h1>لوحة التحكم</h1><div class="sub">نظرة عامة على الطلبات</div><div class="grid g4">${stat('✉',n('new'),'طلبات جديدة')}${stat('⌛',n('in_progress'),'جاري المتابعة')}${stat('✔',n('done'),'تم')}${stat('▤',fmt(sales)+' ر.س','إجمالي المبيعات')}</div>
  <div class="card" style="margin-top:18px"><div class="tools"><h3 style="margin:0">آخر الطلبات ${un?`<span class="b new">${un} غير مسندة</span>`:''}</h3><button class="btn" onclick="openReq()">+ طلب جديد</button></div>${table(reqs.slice(0,10),true)}</div>`}
@@ -95,7 +100,16 @@ function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();c
  <div class="row2"><div><label>المسافرون</label><input id="f_trav" value="${esc(r?.travelers)}" ${full?'':'disabled'}></div><div><label>تاريخ السفر</label><input id="f_date" value="${esc(r?.travel_date)}" ${full?'':'disabled'}></div></div>
  ${o?`<label>الموظف المسؤول</label><select id="f_asg"><option value="">غير مسند</option>${emps.map(p=>`<option value="${p.id}" ${r?.assigned_to===p.id?'selected':''}>${esc(p.full_name||p.email)}</option>`).join('')}</select>`:''}
  ${r?`<div class="row2"><div><label>الحالة</label><select id="f_status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></div><div><label>مبلغ البيع (ر.س)</label><input id="f_sale" type="number" step="0.01" value="${r.sale_amount??''}"></div></div><label>ملاحظات</label><textarea id="f_notes" rows="2">${esc(r.notes)}</textarea>`:''}
- <div class="err" id="f_err"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="saveReq(${id||'null'})">حفظ</button><button class="btn o" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;document.body.appendChild(m)}
+ ${r?`<h3 style="margin-top:18px">مراسلات العميل</h3><div id="mth"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="min" maxlength="500" placeholder="رسالة تظهر للعميل في بوابة المتابعة..."><button class="btn" style="white-space:nowrap" onclick="sendMsg(${r.id})">إرسال</button></div>`:''}
+ <div class="err" id="f_err"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="saveReq(${id||'null'})">حفظ</button><button class="btn o" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;document.body.appendChild(m);if(r){renderThread(r.id);markRead(r.id)}}
+function renderThread(id){const el=$('#mth');if(!el)return;const t=msgs.filter(m=>m.request_id===id);
+ el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>'}
+async function sendMsg(id){const inp=$('#min');const v=inp.value.trim();if(!v)return;
+ const{error}=await sb.from('messages').insert({request_id:id,sender:'employee',body:v});
+ if(error)return alert('تعذر الإرسال: '+error.message);
+ inp.value='';const m=await sb.from('messages').select('*').order('id');msgs=m.data||[];renderThread(id)}
+async function markRead(id){await sb.from('messages').update({read_by_employee:true}).eq('request_id',id).eq('sender','customer').eq('read_by_employee',false);
+ const m=await sb.from('messages').select('*').order('id');msgs=m.data||[]}
 async function saveReq(id){const g=s=>{const e=$(s);return e?e.value:undefined};let p={};
  if(isOwner()){p={customer_name:g('#f_name').trim(),phone:g('#f_phone').trim()||null,service:g('#f_service'),details:g('#f_details')||null,travelers:g('#f_trav')||null,travel_date:g('#f_date')||null,assigned_to:g('#f_asg')||null};if(!p.customer_name)return $('#f_err').textContent='اسم العميل مطلوب'}
  if(id){p.status=g('#f_status');p.sale_amount=g('#f_sale')===''?null:Number(g('#f_sale'));p.notes=g('#f_notes')||null;
