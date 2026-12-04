@@ -44,6 +44,7 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 .msg{max-width:85%;background:#eef2f8;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:14px}
 .msg.me{background:var(--accent);color:#fff;margin-right:auto}
 .msg .sm{opacity:.75;display:block;margin-top:2px}
+#msgs{max-height:280px;overflow-y:auto;padding:4px;margin-top:8px}
 </style></head><body><div class="pw"><div class="hd"><h1>YORIDA</h1><p>يوريدا للسفر والسياحة، ابعت طلبك وتابعه من هنا</p></div>
 <div class="tabs2"><button class="tab on" id="t1" onclick="tab(1)">إرسال طلب</button><button class="tab" id="t2" onclick="tab(2)">متابعة طلب</button></div>
 <div class="box" id="p1"><label>الاسم</label><input id="n" maxlength="100"><div class="row2"><div><label>رقم الجوال</label><input id="ph" dir="ltr" inputmode="tel" placeholder="05xxxxxxxx"></div><div><label>الخدمة</label><select id="sv"><option value="flight">طيران</option><option value="hotel">فنادق</option><option value="visa">تأشيرة</option><option value="makkah">مكة والمدينة</option><option value="other">أخرى</option></select></div></div>
@@ -54,7 +55,7 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 <script>
 const sb=supabase.createClient('https://aixjuubcuxkcjwpurwse.supabase.co','sb_publishable_vhXredrDYN9uqQiQ9Jbndw_4dILGHqe');
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));let TRK=null;const SV={flight:'طيران',hotel:'فندق',visa:'تأشيرة',makkah:'مكة والمدينة',other:'أخرى'};
-function tab(n){$('#p1').classList.toggle('hide',n!==1);$('#p2').classList.toggle('hide',n!==2);$('#t1').classList.toggle('on',n===1);$('#t2').classList.toggle('on',n===2)}
+function tab(n){clearInterval(window._poll);$('#p1').classList.toggle('hide',n!==1);$('#p2').classList.toggle('hide',n!==2);$('#t1').classList.toggle('on',n===1);$('#t2').classList.toggle('on',n===2)}
 async function send(){$('#e1').textContent='';if($('#web').value)return;const n=$('#n').value.trim(),ph=$('#ph').value.trim();
  if(n.length<2)return $('#e1').textContent='اكتب اسمك';if(ph.replace(/\D/g,'').length<8)return $('#e1').textContent='اكتب رقم جوال صحيح';
  const b=$('#sb1');b.disabled=true;const args={p_name:n,p_phone:ph,p_service:$('#sv').value,p_details:$('#dt').value,p_travelers:$('#tr').value,p_date:$('#dd').value};
@@ -69,13 +70,14 @@ async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const id=
  if(!id)return $('#e2').textContent='اكتب رقم الطلب';const{data,error}=await sb.rpc('portal_track',{p_id:id,p_phone:$('#tph').value});
  if(error)return $('#e2').textContent='تعذر البحث، حاول مرة أخرى';if(!data||!data.length)return $('#e2').textContent='لم نجد طلباً بهذه البيانات، تأكد من الرقمين';
  const r=data[0];const k={new:0,in_progress:1,done:2}[r.status];const L=['تم استلام الطلب','جاري المتابعة','تم'];
- TRK={id,phone:$('#tph').value};
+ TRK={id,phone:$('#tph').value};clearInterval(window._poll);window._poll=setInterval(loadMsgs,8000);
  $('#tres').innerHTML=`<div style="margin-top:16px"><b>طلب #${r.id}</b> <span class="sm">(${SV[r.service]||''}، ${new Date(r.created_at).toLocaleDateString('ar-EG')})</span><div class="steps">${L.map((t,i)=>`<div class="${i<=k?'on':''}">${t}</div>`).join('')}</div>
  <div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>الرسائل</b><div id="msgs"></div>
  <div style="display:flex;gap:8px;margin-top:8px"><input id="rb" maxlength="500" placeholder="اكتب ردك للموظف..."><button class="btn" style="white-space:nowrap" onclick="reply()">إرسال</button></div></div></div>`;
  await loadMsgs()}
-async function loadMsgs(){const{data,error}=await sb.rpc('portal_messages',{p_id:TRK.id,p_phone:TRK.phone});if(error)return;const box=$('#msgs');if(!box)return;
- box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='customer'?'أنت':'يوريدا'} · ${new Date(m.created_at).toLocaleString('ar-EG')}</span></div>`).join(''):'<div class="sm" style="margin:8px 0">لا توجد رسائل بعد</div>'}
+async function loadMsgs(){if(!TRK)return;const{data,error}=await sb.rpc('portal_messages',{p_id:TRK.id,p_phone:TRK.phone});if(error)return;const box=$('#msgs');if(!box)return;
+ box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='customer'?'أنت':'يوريدا'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='customer'?(m.read_by_employee?' · ✓✓ تمت القراءة':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm" style="margin:8px 0">لا توجد رسائل بعد</div>';
+ box.scrollTop=box.scrollHeight}
 async function reply(){const b=$('#rb').value.trim();if(!b)return;$('#rb').value='';
  const{error}=await sb.rpc('portal_reply',{p_id:TRK.id,p_phone:TRK.phone,p_body:b});
  if(error){$('#rb').value=b;return $('#e2').textContent=/too many/.test(error.message||'')?'أرسلت رسائل كثيرة، حاول بعد قليل':'تعذر إرسال الرسالة، حاول مرة أخرى'}
