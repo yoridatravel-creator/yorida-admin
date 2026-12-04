@@ -37,6 +37,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .msg{max-width:85%;background:#eef2f8;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:14px}
 .msg.me{background:var(--accent);color:#fff;margin-right:auto}
 .msg .sm{opacity:.75;display:block;margin-top:2px}
+#mth{max-height:280px;overflow-y:auto;padding:4px}
 </style></head><body>
 <div id="app"></div>
 <script>
@@ -101,9 +102,12 @@ function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();c
  ${o?`<label>الموظف المسؤول</label><select id="f_asg"><option value="">غير مسند</option>${emps.map(p=>`<option value="${p.id}" ${r?.assigned_to===p.id?'selected':''}>${esc(p.full_name||p.email)}</option>`).join('')}</select>`:''}
  ${r?`<div class="row2"><div><label>الحالة</label><select id="f_status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></div><div><label>مبلغ البيع (ر.س)</label><input id="f_sale" type="number" step="0.01" value="${r.sale_amount??''}"></div></div><label>ملاحظات</label><textarea id="f_notes" rows="2">${esc(r.notes)}</textarea>`:''}
  ${r?`<h3 style="margin-top:18px">مراسلات العميل</h3><div id="mth"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="min" maxlength="500" placeholder="رسالة تظهر للعميل في بوابة المتابعة..."><button class="btn" style="white-space:nowrap" onclick="sendMsg(${r.id})">إرسال</button></div>`:''}
- <div class="err" id="f_err"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="saveReq(${id||'null'})">حفظ</button><button class="btn o" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;document.body.appendChild(m);if(r){renderThread(r.id);markRead(r.id)}}
+ <div class="err" id="f_err"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="saveReq(${id||'null'})">حفظ</button><button class="btn o" onclick="this.closest('.modal').remove()">إلغاء</button></div></div>`;document.body.appendChild(m);if(r){renderThread(r.id);markRead(r.id);
+ clearInterval(window._mpoll);window._mpoll=setInterval(async()=>{if(!document.body.contains(m)){clearInterval(window._mpoll);return}
+  const x=await sb.from('messages').select('*').order('id');msgs=x.data||[];renderThread(r.id);markRead(r.id)},8000)}}
 function renderThread(id){const el=$('#mth');if(!el)return;const t=msgs.filter(m=>m.request_id===id);
- el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>'}
+ el.innerHTML=t.length?t.map(m=>`<div class="msg ${m.sender==='employee'?'me':''}"><div>${esc(m.body)}</div><span class="sm">${m.sender==='employee'?'أنت':'العميل'} · ${new Date(m.created_at).toLocaleString('ar-EG')}${m.sender==='employee'?(m.read_by_customer?' · ✓✓ قرأها العميل':' · ✓ تم الإرسال'):''}</span></div>`).join(''):'<div class="sm">لا توجد رسائل بعد. اكتب أول رسالة تظهر للعميل.</div>';
+ el.scrollTop=el.scrollHeight}
 async function sendMsg(id){const inp=$('#min');const v=inp.value.trim();if(!v)return;
  const{error}=await sb.from('messages').insert({request_id:id,sender:'employee',body:v});
  if(error)return alert('تعذر الإرسال: '+error.message);
