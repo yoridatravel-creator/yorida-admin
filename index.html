@@ -66,7 +66,14 @@ async function load(){const r=await sb.from('requests').select('*').order('creat
  const m=await sb.from('messages').select('*').order('id');msgs=m.data||[]}
 function nav(){const o=isOwner();const it=o?[['home','▤','لوحة التحكم'],['all','✉','كل الطلبات'],['perf','▥','أداء الموظفين'],['team','☺','الموظفون']]:[['mine','✉','طلباتي']];
  return it.map(([k,i,t])=>`<li class="${page===k?'on':''}" onclick="go('${k}')"><span>${i}</span>${t}</li>`).join('')}
-function go(p){page=p;filter='all';render()}
+let q='';
+const dg=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
+function srch(l){const s=q.trim();if(!s)return l;const d=dg(s),lo=s.toLowerCase().replace(/^#/,'');return l.filter(r=>{const p=dg(r.phone);return(d.length>=3&&(p.includes(d)||p.includes(d.replace(/^0+/,''))))||String(r.id)===lo||(lo.length>=2&&String(r.customer_name||'').toLowerCase().includes(lo))})}
+function homeL(){return q.trim()?srch(reqs):reqs.slice(0,10)}
+function curL(){if(page==='home')return homeL();if(page==='all')return srch(filter==='all'?reqs:filter==='none'?reqs.filter(r=>!r.assigned_to):reqs.filter(r=>r.status===filter));const m=mine_();return srch(filter==='all'?m:m.filter(r=>r.status===filter))}
+function setQ(v){q=v;const t=$('#tbl');if(t)t.innerHTML=table(curL(),page!=='mine')}
+function sbox(){return `<input id="srch" type="search" value="${esc(q)}" placeholder="🔍 ابحث برقم الجوال أو اسم العميل أو رقم الطلب" oninput="setQ(this.value)" style="margin-bottom:12px">`}
+function go(p){page=p;filter='all';q='';render()}
 function render(){$('#app').innerHTML=`<div class="aside"><div class="brand">YORIDA<small>لوحة إدارة يوريدا للسفر والسياحة</small></div><ul class="menu">${nav()}<li onclick="logout()"><span>⎋</span>خروج</li></ul></div>
 <div class="main"><div class="top"><div class="sm">${isOwner()?'مالك':'موظف'}</div><div class="user"><div class="av">${esc((me.full_name||me.email||'?')[0])}</div>${esc(me.full_name||me.email)}</div></div><div class="wrap" id="wrap"></div></div>`;
  ({home,all:allv,mine,perf,team})[page]()}
@@ -78,12 +85,12 @@ function table(list,own){return `<table><tr><th>#</th><th>العميل</th><th>�
  (list.length?list.map(r=>`<tr class="tr" onclick="openReq(${r.id})"><td>${r.id}</td><td>${esc(r.customer_name)}${unread(r.id)}<div class="sm" dir="ltr" style="text-align:right">${esc(r.phone)}</div></td><td>${SV[r.service]||''}</td><td>${esc(r.details)}</td><td>${badge(r.status)}</td>${own?`<td>${esc(pname(r.assigned_to))}</td>`:''}<td class="sm">${new Date(r.created_at).toLocaleDateString('ar-EG')}</td></tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">لا توجد طلبات</td></tr>`)+'</table>'}
 function home(){const n=s=>reqs.filter(r=>r.status===s).length;const un=reqs.filter(r=>!r.assigned_to).length;const sales=reqs.reduce((a,r)=>a+Number(r.sale_amount||0),0);
  $('#wrap').innerHTML=`<h1>لوحة التحكم</h1><div class="sub">نظرة عامة على الطلبات</div><div class="grid g4">${stat('✉',n('new'),'طلبات جديدة')}${stat('⌛',n('in_progress'),'جاري المتابعة')}${stat('✔',n('done'),'تم')}${stat('▤',fmt(sales)+' ر.س','إجمالي المبيعات')}</div>
- <div class="card" style="margin-top:18px"><div class="tools"><h3 style="margin:0">آخر الطلبات ${un?`<span class="b new">${un} غير مسندة</span>`:''}</h3><button class="btn" onclick="openReq()">+ طلب جديد</button></div>${table(reqs.slice(0,10),true)}</div>`}
+ <div class="card" style="margin-top:18px"><div class="tools"><h3 style="margin:0">آخر الطلبات ${un?`<span class="b new">${un} غير مسندة</span>`:''}</h3><button class="btn" onclick="openReq()">+ طلب جديد</button></div>${sbox()}<div id="tbl">${table(homeL(),true)}</div></div>`}
 function allv(){const l=filter==='all'?reqs:filter==='none'?reqs.filter(r=>!r.assigned_to):reqs.filter(r=>r.status===filter);
- $('#wrap').innerHTML=`<h1>كل الطلبات</h1><div class="sub">اضغط على طلب لتعديله أو إسناده لموظف</div><div class="tools"><div class="tabs">${tabs(true)}</div><button class="btn" onclick="openReq()">+ طلب جديد</button></div><div class="card">${table(l,true)}</div>`}
+ $('#wrap').innerHTML=`<h1>كل الطلبات</h1><div class="sub">اضغط على طلب لتعديله أو إسناده لموظف</div><div class="tools"><div class="tabs">${tabs(true)}</div><button class="btn" onclick="openReq()">+ طلب جديد</button></div><div class="card">${sbox()}<div id="tbl">${table(srch(l),true)}</div></div>`}
 function tabs(o){const t=[['all','الكل'],['new','جديد'],['in_progress','جاري المتابعة'],['done','تم']];if(o)t.push(['none','غير مسندة']);return t.map(([k,v])=>`<span class="tab ${filter===k?'on':''}" onclick="filter='${k}';render()">${v}</span>`).join('')}
 function mine(){const m=mine_();const l=filter==='all'?m:m.filter(r=>r.status===filter);const c=s=>m.filter(r=>r.status===s).length;
- $('#wrap').innerHTML=`<h1>طلباتي</h1><div class="sub">الطلبات المسندة إليك فقط</div><div class="grid g4" style="grid-template-columns:repeat(3,1fr)">${stat('✉',c('new'),'جديد')}${stat('⌛',c('in_progress'),'جاري المتابعة')}${stat('✔',c('done'),'تم')}</div><div class="card" style="margin-top:18px"><div class="tabs">${tabs(false)}</div>${table(l,false)}</div>`}
+ $('#wrap').innerHTML=`<h1>طلباتي</h1><div class="sub">الطلبات المسندة إليك فقط</div><div class="grid g4" style="grid-template-columns:repeat(3,1fr)">${stat('✉',c('new'),'جديد')}${stat('⌛',c('in_progress'),'جاري المتابعة')}${stat('✔',c('done'),'تم')}</div><div class="card" style="margin-top:18px"><div class="tabs">${tabs(false)}</div>${sbox()}<div id="tbl">${table(srch(l),false)}</div></div>`}
 function perf(){const emps=profiles.filter(p=>p.active);const now=new Date();const f=window._pf||'month';const since=f==='day'?new Date(now.getFullYear(),now.getMonth(),now.getDate()):f==='week'?new Date(now-7*864e5):new Date(now.getFullYear(),now.getMonth(),1);
  const inr=reqs.filter(r=>new Date(r.created_at)>=since);const rows=emps.map(p=>{const a=inr.filter(r=>r.assigned_to===p.id),d=a.filter(r=>r.status==='done');return{p,a:a.length,d:d.length,open:a.length-d.length,s:d.reduce((x,r)=>x+Number(r.sale_amount||0),0)}});
  const tot=rows.reduce((x,r)=>({a:x.a+r.a,d:x.d+r.d,s:x.s+r.s}),{a:0,d:0,s:0});
