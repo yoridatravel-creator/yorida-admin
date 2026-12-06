@@ -115,6 +115,7 @@ function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();c
  const m=document.createElement('div');m.className='modal';m.onclick=e=>{if(e.target===m)m.remove()};
  m.innerHTML=`<div class="card"><h3>${r?'طلب #'+r.id:'طلب جديد'}</h3>
  <label>اسم العميل</label><input id="f_name" value="${esc(r?.customer_name)}" ${full?'':'disabled'}>
+ ${!r&&o?`<label>رقم الطلب (اختياري)</label><input id="f_num" type="text" inputmode="numeric" dir="ltr" placeholder="اتركه فارغاً ليُعطى رقم تلقائي" maxlength="7">`:''}
  <div class="row2"><div><label>الجوال</label><input id="f_phone" dir="ltr" value="${esc(r?.phone)}" ${full?'':'disabled'}></div><div><label>الخدمة</label><select id="f_service" ${full?'':'disabled'}>${Object.entries(SV).map(([k,v])=>`<option value="${k}" ${r?.service===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
  <label>التفاصيل (الرحلة، المدينة، ...)</label><textarea id="f_details" rows="3" ${full?'':'disabled'}>${esc(r?.details)}</textarea>
  <div class="row2"><div><label>المسافرون</label><input id="f_trav" value="${esc(r?.travelers)}" ${full?'':'disabled'}></div><div><label>تاريخ السفر</label><input id="f_date" value="${esc(r?.travel_date)}" ${full?'':'disabled'}></div></div>
@@ -150,7 +151,13 @@ async function saveReq(id){const g=s=>{const e=$(s);return e?e.value:undefined};
  if(id){p.status=g('#f_status');p.sale_amount=g('#f_sale')===''?null:Number(g('#f_sale'));p.notes=g('#f_notes')||null;
   if(p.status==='done'&&(p.sale_amount==null)&&!confirm('لم تُدخل مبلغ البيع. متابعة بدون مبلغ؟'))return}
  const q=id?sb.from('requests').update(p).eq('id',id):sb.from('requests').insert({...p,source:'manual'});
- const{error}=await q;if(error)return $('#f_err').textContent='تعذر الحفظ: '+error.message;document.querySelector('.modal').remove();await load();render()}
+ let error;const nmv=g('#f_num');
+ if(!id&&isOwner()&&nmv&&nmv.trim()){const raw=nmv.trim(),num=dg(raw);
+  if(!/^\d{1,7}$/.test(num)||Number(num)<1||num!==raw.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))return $('#f_err').textContent='رقم الطلب يجب أن يكون رقماً من 1 إلى 9999999';
+  const rr=await sb.rpc('owner_create_request',{p_id:Number(num),p_name:p.customer_name,p_phone:p.phone||'',p_service:p.service,p_details:p.details||null,p_travelers:p.travelers||null,p_date:p.travel_date||null,p_assigned:p.assigned_to||null});error=rr.error;
+  if(error){const m=String(error.message||'');return $('#f_err').textContent=/DUPLICATE/.test(m)?'رقم الطلب '+num+' مستخدم من قبل، اختر رقماً آخر':/BAD_NUMBER/.test(m)?'رقم الطلب غير صالح':'تعذر الحفظ: '+m}}
+ else{error=(await q).error}
+ if(error)return $('#f_err').textContent='تعذر الحفظ: '+error.message;document.querySelector('.modal').remove();await load();render()}
 /* paste/drop attach */
 (function(){const OK=/^(image\/(png|jpeg|gif|webp)|application\/pdf)$/;
 function pick(fl){for(const f of fl){if(OK.test(f.type)){pickAFile({files:[f],value:''});return true}}return false}
