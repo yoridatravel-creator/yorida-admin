@@ -73,7 +73,7 @@ function nav(){const o=isOwner();const it=o?[['home','▤','لوحة التحك�
  return it.map(([k,i,t])=>`<li class="${page===k?'on':''}" onclick="go('${k}')"><span>${i}</span>${t}</li>`).join('')}
 let q='';
 const dg=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
-function srch(l){const s=q.trim();if(!s)return l;const d=dg(s),lo=s.toLowerCase().replace(/^#/,'');return l.filter(r=>{const p=dg(r.phone);return(d.length>=3&&(p.includes(d)||p.includes(d.replace(/^0+/,''))))||String(r.id)===lo||(lo.length>=2&&String(r.customer_name||'').toLowerCase().includes(lo))})}
+function srch(l){const s=q.trim();if(!s)return l;const d=dg(s),lo=s.toLowerCase().replace(/^#/,'');return l.filter(r=>{const p=dg(r.phone);return(d.length>=3&&(p.includes(d)||p.includes(d.replace(/^0+/,''))))||String(r.id)===lo||(r.ref_code&&String(r.ref_code).toLowerCase().includes(lo))||(lo.length>=2&&String(r.customer_name||'').toLowerCase().includes(lo))})}
 function homeL(){return q.trim()?srch(reqs):reqs.slice(0,10)}
 function curL(){if(page==='home')return homeL();if(page==='all')return srch(filter==='all'?reqs:filter==='none'?reqs.filter(r=>!r.assigned_to):reqs.filter(r=>r.status===filter));const m=mine_();return srch(filter==='all'?m:m.filter(r=>r.status===filter))}
 function setQ(v){q=v;const t=$('#tbl');if(t)t.innerHTML=table(curL(),page!=='mine')}
@@ -87,7 +87,7 @@ const badge=s=>`<span class="b ${ST[s][1]}">${ST[s][0]}</span>`;
 const unread=id=>{const n=msgs.filter(x=>x.request_id===id&&x.sender==='customer'&&!x.read_by_employee).length;return n?` <span class="b" style="background:#fde2e2;color:var(--red)">${n} رسالة</span>`:''};
 const mine_=()=>isOwner()?reqs:reqs.filter(r=>r.assigned_to===me.id);
 function table(list,own){return `<table><tr><th>#</th><th>العميل</th><th>الخدمة</th><th>التفاصيل</th><th>الحالة</th>${own?'<th>الموظف</th>':''}<th>التاريخ</th></tr>`+
- (list.length?list.map(r=>`<tr class="tr" onclick="openReq(${r.id})"><td>${r.id}</td><td>${esc(r.customer_name)}${unread(r.id)}<div class="sm" dir="ltr" style="text-align:right">${esc(r.phone)}</div></td><td>${SV[r.service]||''}</td><td>${esc(r.details)}</td><td>${badge(r.status)}</td>${own?`<td>${esc(pname(r.assigned_to))}</td>`:''}<td class="sm">${new Date(r.created_at).toLocaleDateString('ar-EG')}</td></tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">لا توجد طلبات</td></tr>`)+'</table>'}
+ (list.length?list.map(r=>`<tr class="tr" onclick="openReq(${r.id})"><td>${r.ref_code?esc(r.ref_code)+'<div class="sm">#'+r.id+'</div>':r.id}</td><td>${esc(r.customer_name)}${unread(r.id)}<div class="sm" dir="ltr" style="text-align:right">${esc(r.phone)}</div></td><td>${SV[r.service]||''}</td><td>${esc(r.details)}</td><td>${badge(r.status)}</td>${own?`<td>${esc(pname(r.assigned_to))}</td>`:''}<td class="sm">${new Date(r.created_at).toLocaleDateString('ar-EG')}</td></tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">لا توجد طلبات</td></tr>`)+'</table>'}
 function home(){const n=s=>reqs.filter(r=>r.status===s).length;const un=reqs.filter(r=>!r.assigned_to).length;const sales=reqs.reduce((a,r)=>a+Number(r.sale_amount||0),0);
  $('#wrap').innerHTML=`<h1>لوحة التحكم</h1><div class="sub">نظرة عامة على الطلبات</div><div class="grid g4">${stat('✉',n('new'),'طلبات جديدة')}${stat('⌛',n('in_progress'),'جاري المتابعة')}${stat('✔',n('done'),'تم')}${stat('▤',fmt(sales)+' ر.س','إجمالي المبيعات')}</div>
  <div class="card" style="margin-top:18px"><div class="tools"><h3 style="margin:0">آخر الطلبات ${un?`<span class="b new">${un} غير مسندة</span>`:''}</h3><button class="btn" onclick="openReq()">+ طلب جديد</button></div>${sbox()}<div id="tbl">${table(homeL(),true)}</div></div>`}
@@ -113,9 +113,9 @@ async function addEmp(){const e=$('#ne_err');e.textContent='';const email=$('#ne
 async function saveProf(id){const{error}=await sb.from('profiles').update({full_name:$('#n'+id).value,role:$('#r'+id).value,active:$('#a'+id).value==='true'}).eq('id',id);if(error)return alert('تعذر الحفظ: '+error.message);await load();render()}
 function openReq(id){const r=id?reqs.find(x=>x.id===id):null;const o=isOwner();const full=o;const emps=profiles.filter(p=>p.active);
  const m=document.createElement('div');m.className='modal';m.onclick=e=>{if(e.target===m)m.remove()};
- m.innerHTML=`<div class="card"><h3>${r?'طلب #'+r.id:'طلب جديد'}</h3>
+ m.innerHTML=`<div class="card"><h3>${r?'طلب #'+esc(r.ref_code||r.id):'طلب جديد'}${r&&r.ref_code?`<div class="sm" style="font-weight:400">رقم المتابعة للعميل في البوابة: ${r.id}</div>`:''}</h3>
  <label>اسم العميل</label><input id="f_name" value="${esc(r?.customer_name)}" ${full?'':'disabled'}>
- ${!r&&o?`<label>رقم الطلب (اختياري)</label><input id="f_num" type="text" inputmode="numeric" dir="ltr" placeholder="اتركه فارغاً ليُعطى رقم تلقائي" maxlength="7">`:''}
+ ${!r&&o?`<label>رقم الطلب (اختياري)</label><input id="f_num" type="text" dir="ltr" placeholder="أرقام أو حروف، أو اتركه فارغاً لرقم تلقائي" maxlength="20">`:''}
  <div class="row2"><div><label>الجوال</label><input id="f_phone" dir="ltr" value="${esc(r?.phone)}" ${full?'':'disabled'}></div><div><label>الخدمة</label><select id="f_service" ${full?'':'disabled'}>${Object.entries(SV).map(([k,v])=>`<option value="${k}" ${r?.service===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
  <label>التفاصيل (الرحلة، المدينة، ...)</label><textarea id="f_details" rows="3" ${full?'':'disabled'}>${esc(r?.details)}</textarea>
  <div class="row2"><div><label>المسافرون</label><input id="f_trav" value="${esc(r?.travelers)}" ${full?'':'disabled'}></div><div><label>تاريخ السفر</label><input id="f_date" value="${esc(r?.travel_date)}" ${full?'':'disabled'}></div></div>
@@ -152,11 +152,14 @@ async function saveReq(id){const g=s=>{const e=$(s);return e?e.value:undefined};
   if(p.status==='done'&&(p.sale_amount==null)&&!confirm('لم تُدخل مبلغ البيع. متابعة بدون مبلغ؟'))return}
  const q=id?sb.from('requests').update(p).eq('id',id):sb.from('requests').insert({...p,source:'manual'});
  let error;const nmv=g('#f_num');
- if(!id&&isOwner()&&nmv&&nmv.trim()){const raw=nmv.trim(),num=dg(raw);
-  if(!/^\d{1,7}$/.test(num)||Number(num)<1||num!==raw.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))return $('#f_err').textContent='رقم الطلب يجب أن يكون رقماً من 1 إلى 9999999';
-  const rr=await sb.rpc('owner_create_request',{p_id:Number(num),p_name:p.customer_name,p_phone:p.phone||'',p_service:p.service,p_details:p.details||null,p_travelers:p.travelers||null,p_date:p.travel_date||null,p_assigned:p.assigned_to||null});error=rr.error;
-  if(error){const m=String(error.message||'');return $('#f_err').textContent=/DUPLICATE/.test(m)?'رقم الطلب '+num+' مستخدم من قبل، اختر رقماً آخر':/BAD_NUMBER/.test(m)?'رقم الطلب غير صالح':'تعذر الحفظ: '+m}}
- else{error=(await q).error}
+ if(!id&&isOwner()&&nmv&&nmv.trim()){const raw=nmv.trim(),ws=raw.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const args={p_name:p.customer_name,p_phone:p.phone||'',p_service:p.service,p_details:p.details||null,p_travelers:p.travelers||null,p_date:p.travel_date||null,p_assigned:p.assigned_to||null};
+  let rr,shown;
+  if(/^\d+$/.test(ws)){if(ws.length>7||Number(ws)<1)return $('#f_err').textContent='الرقم يجب أن يكون من 1 إلى 9999999';shown=ws;rr=await sb.rpc('owner_create_request',{p_id:Number(ws),...args})}
+  else if(/^[A-Za-z0-9\u0621-\u064A\u0660-\u0669-]{1,20}$/.test(raw)){shown=raw;rr=await sb.rpc('owner_create_request_ref',{p_ref:ws,...args})}
+  else return $('#f_err').textContent='رقم الطلب: أرقام أو حروف فقط، بدون مسافات، حتى 20 خانة';
+  error=rr.error;
+  if(error){const m=String(error.message||'');return $('#f_err').textContent=/DUPLICATE/.test(m)?'رقم الطلب '+shown+' مستخدم من قبل، اختر رقماً آخر':/BAD_NUMBER/.test(m)?'رقم الطلب غير صالح':'تعذر الحفظ: '+m}} else{error=(await q).error}
  if(error)return $('#f_err').textContent='تعذر الحفظ: '+error.message;document.querySelector('.modal').remove();await load();render()}
 /* paste/drop attach */
 (function(){const OK=/^(image\/(png|jpeg|gif|webp)|application\/pdf)$/;
