@@ -51,7 +51,7 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 <label>تفاصيل الطلب (من أين إلى أين، المدينة، ...)</label><textarea id="dt" rows="3" maxlength="1000"></textarea>
 <div class="row2"><div><label>التواريخ</label><input id="dd" maxlength="100" placeholder="مثال: ذهاب 25 ديسمبر وعودة 5 يناير"></div><div><label>عدد المسافرين</label><input id="tr" maxlength="100" placeholder="مثال: 2 بالغين وطفل"></div></div>
 <input class="hp" id="web" tabindex="-1" autocomplete="off"><div class="err" id="e1"></div><button class="btn" id="sb1" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="send()">إرسال الطلب</button><div id="res"></div></div>
-<div class="box hide" id="p2"><div class="row2"><div><label>رقم الطلب</label><input id="tid" inputmode="numeric" dir="ltr"></div><div><label>رقم الجوال المسجل</label><input id="tph" dir="ltr" inputmode="tel"></div></div><div class="err" id="e2"></div><button class="btn" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="track()">عرض حالة الطلب</button><div id="tres"></div></div></div>
+<div class="box hide" id="p2"><div class="row2"><div><label>رقم الطلب</label><input id="tid" maxlength="20" dir="ltr" autocapitalize="characters" autocomplete="off"></div><div><label>رقم الجوال المسجل</label><input id="tph" dir="ltr" inputmode="tel"></div></div><div class="err" id="e2"></div><button class="btn" style="width:100%;margin-top:16px;padding:12px;font-size:16px" onclick="track()">عرض حالة الطلب</button><div id="tres"></div></div></div>
 <script>
 const sb=supabase.createClient('https://aixjuubcuxkcjwpurwse.supabase.co','sb_publishable_vhXredrDYN9uqQiQ9Jbndw_4dILGHqe');
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));let TRK=null;const SV={flight:'طيران',hotel:'فندق',visa:'تأشيرة',makkah:'مكة والمدينة',other:'أخرى'};
@@ -66,8 +66,10 @@ async function send(){$('#e1').textContent='';if($('#web').value)return;const n=
  if(error)return $('#e1').textContent=/too many|busy/.test(error.message||'')?'تم إرسال طلبات كثيرة، حاول بعد قليل':'تعذر الإرسال، تأكد من اتصالك بالإنترنت وحاول مرة أخرى';
  $('#res').innerHTML=`<div class="ok">تم استلام طلبك ✅<div class="big">#${data}</div>احتفظ برقم الطلب مع رقم جوالك لمتابعة حالته. سيتواصل معك مستشار السفر قريباً.</div>`;
  ['n','ph','dt','dd','tr'].forEach(i=>$('#'+i).value='')}
-async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const id=parseInt($('#tid').value.replace(/\D/g,''));
- if(!id)return $('#e2').textContent='اكتب رقم الطلب';const{data,error}=await sb.rpc('portal_track',{p_id:id,p_phone:$('#tph').value});
+async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const raw=$('#tid').value.trim();
+ if(!raw)return $('#e2').textContent='اكتب رقم الطلب';const rs=await sb.rpc('portal_resolve',{p_ref:raw,p_phone:$('#tph').value});
+ if(rs.error)return $('#e2').textContent='تعذر البحث، حاول مرة أخرى';const id=rs.data;if(!id)return $('#e2').textContent='لم نجد طلباً بهذه البيانات، تأكد من الرقمين';
+ const{data,error}=await sb.rpc('portal_track',{p_id:id,p_phone:$('#tph').value});
  if(error)return $('#e2').textContent='تعذر البحث، حاول مرة أخرى';if(!data||!data.length)return $('#e2').textContent='لم نجد طلباً بهذه البيانات، تأكد من الرقمين';
  const r=data[0];const k={new:0,in_progress:1,done:2}[r.status];const L=['تم استلام الطلب','جاري المتابعة','تم'];
  TRK={id,phone:$('#tph').value};clearInterval(window._poll);window._poll=setInterval(()=>{if(!document.hidden)loadMsgs()},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadMsgs()});
