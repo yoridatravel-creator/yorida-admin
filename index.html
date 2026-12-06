@@ -38,6 +38,11 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .msg.me{background:var(--accent);color:#fff;margin-right:auto}
 .msg .sm{opacity:.75;display:block;margin-top:2px}
 #mth{max-height:280px;overflow-y:auto;padding:4px}
+
+.cm{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 4px;border-bottom:1px solid #eef2f8}.cm:last-child{border-bottom:0}
+.cm .nm{font-weight:700;color:var(--navy)}.cm .nm small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.cm .am{font-size:26px;font-weight:900;color:var(--navy);white-space:nowrap}.cm .am small{font-size:13px;font-weight:600;color:var(--muted)}
+.cm .btn{padding:7px 14px;white-space:nowrap}.cbig{font-size:22px;padding:12px 14px;text-align:center}
 </style></head><body>
 <div id="app"></div>
 <script>
@@ -64,7 +69,7 @@ async function boot(){const{data:{user}}=await sb.auth.getUser();
 async function load(){const r=await sb.from('requests').select('*').order('created_at',{ascending:false});reqs=r.data||[];
  const p=await sb.from('profiles').select('*');profiles=p.data||[];
  const m=await sb.from('messages').select('*').order('id');msgs=m.data||[]}
-function nav(){const o=isOwner();const it=o?[['home','▤','لوحة التحكم'],['all','✉','كل الطلبات'],['perf','▥','أداء الموظفين'],['team','☺','الموظفون']]:[['mine','✉','طلباتي']];
+function nav(){const o=isOwner();const it=o?[['home','▤','لوحة التحكم'],['all','✉','كل الطلبات'],['perf','▥','أداء الموظفين'],['team','☺','الموظفون'],['calc','🧮','حاسبة الدفع']]:[['mine','✉','طلباتي'],['calc','🧮','حاسبة الدفع']];
  return it.map(([k,i,t])=>`<li class="${page===k?'on':''}" onclick="go('${k}')"><span>${i}</span>${t}</li>`).join('')}
 let q='';
 const dg=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
@@ -76,7 +81,7 @@ function sbox(){return `<input id="srch" type="search" value="${esc(q)}" placeho
 function go(p){page=p;filter='all';q='';render()}
 function render(){$('#app').innerHTML=`<div class="aside"><div class="brand">YORIDA<small>لوحة إدارة يوريدا للسفر والسياحة</small></div><ul class="menu">${nav()}<li onclick="logout()"><span>⎋</span>خروج</li></ul></div>
 <div class="main"><div class="top"><div class="sm">${isOwner()?'مالك':'موظف'}</div><div class="user"><div class="av">${esc((me.full_name||me.email||'?')[0])}</div>${esc(me.full_name||me.email)}</div></div><div class="wrap" id="wrap"></div></div>`;
- ({home,all:allv,mine,perf,team})[page]()}
+ ({home,all:allv,mine,perf,team,calc})[page]()}
 const stat=(ic,n,l)=>`<div class="card stat"><div class="ic">${ic}</div><div><b>${n}</b><span>${l}</span></div></div>`;
 const badge=s=>`<span class="b ${ST[s][1]}">${ST[s][0]}</span>`;
 const unread=id=>{const n=msgs.filter(x=>x.request_id===id&&x.sender==='customer'&&!x.read_by_employee).length;return n?` <span class="b" style="background:#fde2e2;color:var(--red)">${n} رسالة</span>`:''};
@@ -153,5 +158,13 @@ document.addEventListener('paste',e=>{const t=e.target;if(!t||t.id!=='min')retur
 document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('.modal')&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(!(e.target.closest&&e.target.closest('.modal')))return;const fl=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(fl.length){e.preventDefault();pick(fl)}});
 })();
+const CM=[['cash','كاش','بدون رسوم',0],['mada','مدى','رسوم 1%',1],['visa','فيزا / ماستر كارد','رسوم 3%',3],['tabby','تابي / تمارا','رسوم 10%',10]];
+function cmAmt(c,p){if(!(c>0))return null;return Math.ceil(c*100/(100-p)-1e-9)}
+function calc(){$('#wrap').innerHTML=`<h1>حاسبة الدفع</h1><div class="sub">اكتب سعر الكاش الذي تريد أن يصلك صافياً، وتظهر المبلغ الذي يدفعه العميل بكل وسيلة (يُقرَّب لأعلى لأقرب ريال)</div>
+ <div class="card" style="max-width:560px"><label>سعر الكاش (ر.س)</label><input id="cin" class="cbig" type="text" inputmode="decimal" dir="ltr" placeholder="0" oninput="calcUpd()" autofocus><div id="cres" style="margin-top:12px"></div></div>`;calcUpd()}
+function calcUpd(){const v=parseFloat(dg2($('#cin').value));window._cv=v;
+ $('#cres').innerHTML=CM.map(([k,n,d,p])=>{const a=cmAmt(v,p);return `<div class="cm"><div class="nm">${n}<small>${d}</small></div><div style="display:flex;align-items:center;gap:12px"><div class="am">${a==null?'-':fmt(a)} <small>ر.س</small></div><button class="btn o" ${a==null?'disabled':''} onclick="cmCopy(this,${p})">نسخ</button></div></div>`}).join('')}
+function dg2(s){return String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[^0-9.]/g,'')}
+async function cmCopy(b,p){const a=cmAmt(window._cv,p);if(a==null)return;const t=String(a);try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}const o=b.textContent;b.textContent='تم النسخ ✓';setTimeout(()=>b.textContent=o,1200)}
 init();
 </script></body></html>
