@@ -140,4 +140,8 @@ document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('
 document.addEventListener('drop',e=>{if(!(e.target.closest&&e.target.closest('#app,body')))return;const fl=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(fl.length){e.preventDefault();pick(fl)}});
 })();
 applyLang();
+/* direct link: ?ref=<code>&ph=<registered mobile> opens that request */
+(function(){try{const q=new URLSearchParams(location.search);const rf=(q.get('ref')||q.get('code')||'').trim();const ph=(q.get('ph')||q.get('phone')||'').trim();if(!rf||!ph)return;
+ const go=()=>{const ti=document.getElementById('tid'),tp=document.getElementById('tph');if(!ti||!tp){setTimeout(go,150);return}ti.value=rf;tp.value=ph;try{tab(2)}catch(e){}track()};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()}catch(e){}})();
 </script></body></html>
