@@ -65,6 +65,36 @@ body{background:linear-gradient(180deg,#1e3358 0,#1e3358 210px,var(--bg) 210px)}
 <script>
 const sb=supabase.createClient('https://aixjuubcuxkcjwpurwse.supabase.co','sb_publishable_vhXredrDYN9uqQiQ9Jbndw_4dILGHqe');
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));let TRK=null;
+const linkifyDetails=s=>String(s).split(/(https:\/\/[^\s<>"']+)/).map((p,i)=>{if(i%2===0)return esc(p);const m=p.match(/^(.*?)([.,;:]*)$/);const u=m[1],tail=m[2];return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>${esc(tail)}`}).join('');
+const AUDIO_EXT=/\.(mp3|m4a|aac|wav|ogg|oga|opus|weba|webm)$/i;
+async function renderAudio(msgs){
+const m=(msgs||[]).find(x=>x&&x.file_path&&AUDIO_EXT.test(x.file_path));
+let host=document.getElementById('tdetA');
+if(!m){if(host&&host.dataset.fp){host.innerHTML='';delete host.dataset.fp}return}
+if(host&&host.dataset.fp===m.file_path)return;
+if(!host){const det=document.getElementById('tdet');if(!det)return;det.innerHTML=`<div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>${T('details')}</b><div id="tdetA"></div></div>`;host=document.getElementById('tdetA')}
+if(!host)return;
+const u=await fileUrl(TRK.id,m.file_path);if(!u)return;
+host.dataset.fp=m.file_path;
+const en=LANG==='en',N=40;
+const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+host.innerHTML=`<div style="margin-top:10px"><div style="font-size:13px;margin-bottom:6px">\u{1F50A} ${en?'Listen to the trip details':'اسمع تفاصيل الرحلة'}</div><div id="tdetAl" style="font-size:13px;color:#6b7280">${en?'Preparing the audio...':'جارٍ تجهيز الصوت...'}</div><div id="tdetP" style="display:none;align-items:center;gap:10px;background:#eef3fb;border-radius:14px;padding:8px 10px"><button id="tdetB" type="button" aria-label="${en?'Play':'تشغيل'}" style="width:44px;height:44px;border-radius:50%;background:#2f6fed;border:0;color:#fff;font-size:15px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0">\u25B6</button><div id="tdetW" style="flex:1 1 auto;min-width:0;display:flex;align-items:flex-end;gap:2px;height:34px;cursor:pointer;touch-action:none;direction:ltr"></div><div id="tdetT" style="font-size:12px;color:#6b7280;flex:0 0 auto;direction:ltr">0:00</div></div><audio preload="metadata" src="${esc(u)}" style="display:none"></audio></div>`;
+const au=host.querySelector('audio'),btn=host.querySelector('#tdetB'),wave=host.querySelector('#tdetW'),tm=host.querySelector('#tdetT'),note=host.querySelector('#tdetAl'),panel=host.querySelector('#tdetP');
+const seed=(m.file_path.length*31)>>>0;let peaks=null,userPlayed=false;
+const draw=()=>{const d=au.duration||0,r=d?Math.min(1,au.currentTime/d):0;let h='';for(let i=0;i<N;i++){const raw=peaks?peaks[i]:(((i*37+seed)%23)/23);const hh=Math.round(4+raw*26);h+=`<div style="flex:1 1 0;min-width:2px;height:${hh}px;border-radius:1px;background:${i/N<r?'#2f6fed':'#c3cfdf'}"></div>`}wave.innerHTML=h;tm.textContent=fmt(au.currentTime>0?d-au.currentTime:d)};
+btn.onclick=()=>{userPlayed=true;if(au.paused)au.play().catch(()=>{});else au.pause()};
+au.addEventListener('play',()=>{btn.textContent='\u23F8';draw()});
+au.addEventListener('pause',()=>{btn.textContent='\u25B6';draw()});
+au.addEventListener('timeupdate',draw);
+au.addEventListener('ended',()=>{au.currentTime=0;btn.textContent='\u25B6';draw()});
+const seek=e=>{const r=wave.getBoundingClientRect();if(!r.width||!au.duration)return;const x=Math.min(Math.max(e.clientX-r.left,0),r.width);au.currentTime=au.duration*(x/r.width);draw()};
+wave.addEventListener('pointerdown',e=>{e.preventDefault();try{wave.setPointerCapture(e.pointerId)}catch(_){}wave.dataset.dr='1';seek(e)});
+wave.addEventListener('pointermove',e=>{if(wave.dataset.dr)seek(e)});
+wave.addEventListener('pointerup',()=>{delete wave.dataset.dr});
+wave.addEventListener('pointercancel',()=>{delete wave.dataset.dr});
+au.addEventListener('loadedmetadata',()=>{panel.style.display='flex';if(note&&note.parentNode)note.remove();draw()});
+au.addEventListener('error',async()=>{if(au.dataset.re){if(note)note.textContent=en?'Could not load the audio, refresh the page and try again.':'تعذر تحميل الصوت، حدّث الصفحة وحاول مرة أخرى';return}au.dataset.re='1';const j=await cf({action:'sign',request_id:TRK.id,path:m.file_path});if(j&&j.url){_fu[m.file_path]={u:j.url,t:Date.now()};au.src=j.url;au.load();if(userPlayed)au.play().catch(()=>{})}});
+(async()=>{try{const ab=await (await fetch(u)).arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=new AC();const buf=await ac.decodeAudioData(ab);try{ac.close()}catch(_){}const ch=buf.getChannelData(0);const step=Math.max(1,Math.floor(ch.length/N));const p=[];for(let i=0;i<N;i++){let mx=0;for(let j=0;j<step;j++){const v=Math.abs(ch[i*step+j]||0);if(v>mx)mx=v}p.push(mx)}const top=Math.max.apply(null,p)||1;peaks=p.map(v=>v/top);draw()}catch(_){}})()}
 const I18N={
 ar:{pageTitle:'يوريدا للسفر والسياحة | بوابة العميل',tagline:'يوريدا للسفر والسياحة، ابعت طلبك وتابعه من هنا',home:'الموقع الرئيسي \u2197',tab1:'إرسال طلب',tab2:'متابعة طلب',
 lblName:'الاسم',lblPhone:'رقم الجوال',lblService:'الخدمة',lblDetails:'تفاصيل الطلب (من أين إلى أين، المدينة، ...)',lblDates:'التواريخ',phDates:'مثال: ذهاب 25 ديسمبر وعودة 5 يناير',lblTrav:'عدد المسافرين',phTrav:'مثال: 2 بالغين وطفل',btnSend:'إرسال الطلب',lblReqNo:'رقم الطلب',lblPhoneReg:'رقم الجوال المسجل',btnTrack:'عرض حالة الطلب',
@@ -110,9 +140,9 @@ async function track(){$('#e2').textContent='';$('#tres').innerHTML='';const raw
  $('#tres').innerHTML=`<div style="margin-top:16px"><b>${T('reqLabel')}${r.id}</b> <span class="sm">(${svLabel(r.service)}${T('sep')} ${new Date(r.created_at).toLocaleDateString(T('locale'))})</span><div class="steps">${L.map((t,i)=>`<div class="${i<=k?'on':''}">${t}</div>`).join('')}</div>
  <div id="tdet"></div><div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>${T('messages')}</b><div id="msgs"></div>
  <div id="fchip"></div><div style="display:flex;gap:8px;margin-top:8px"><input id="rb" maxlength="500" placeholder="${T('phReply')}" onkeydown="if(event.key==='Enter'){event.preventDefault();reply()}"><input type="file" id="rfile" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" style="display:none" onchange="pickFile(this)"><button class="btn o" style="white-space:nowrap" title="${T('attachTitle')}" onclick="$('#rfile').click()">📎</button><button class="btn" style="white-space:nowrap" onclick="reply()">${T('sendBtn')}</button></div></div></div>`;
- sb.rpc('portal_details',{p_id:id,p_phone:$('#tph').value}).then(q=>{const d=q&&q.data;const el=$('#tdet');if(el&&d&&String(d).trim()){el.innerHTML=`<div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>${T('details')}</b><div id="tdet2" style="white-space:pre-wrap;margin-top:6px;font-size:14px;overflow-wrap:anywhere"></div></div>`;$('#tdet2').textContent=String(d)}});
+ sb.rpc('portal_details',{p_id:id,p_phone:$('#tph').value}).then(q=>{const d=q&&q.data;const el=$('#tdet');if(el&&d&&String(d).trim()){el.innerHTML=`<div style="margin-top:16px;border-top:1px solid #e9eef6;padding-top:12px"><b>${T('details')}</b><div id="tdet2" style="white-space:pre-wrap;margin-top:6px;font-size:14px;overflow-wrap:anywhere"></div><div id="tdetA"></div></div>`;$('#tdet2').innerHTML=linkifyDetails(String(d));if(window._msgs)renderAudio(window._msgs)}});
  await loadMsgs()}
-async function loadMsgs(){if(!TRK)return;const{data,error}=await sb.rpc('portal_messages',{p_id:TRK.id,p_phone:TRK.phone});if(error)return;
+async function loadMsgs(){if(!TRK)return;const{data,error}=await sb.rpc('portal_messages',{p_id:TRK.id,p_phone:TRK.phone});if(error)return;window._msgs=data;renderAudio(data);
  const box=$('#msgs');if(!box)return;
  box.innerHTML=data&&data.length?data.map(m=>`<div class="msg ${m.sender==='customer'?'me':''}"><div>${esc(m.body)}</div>${fhtml(m)}<span class="sm">${m.sender==='customer'?T('you'):T('yorida')} · ${new Date(m.created_at).toLocaleString(T('locale'))}${m.sender==='customer'?(m.read_by_employee?` · ${T('readMark')}`:` · ${T('sentMark')}`):''}</span></div>`).join(''):`<div class="sm" style="margin:8px 0">${T('noMsgs')}</div>`;
  hydrate(TRK.id);box.scrollTop=box.scrollHeight}
@@ -121,7 +151,7 @@ async function cf(b){const h={'Content-Type':'application/json',apikey:PKEY};b.p
 async function fileUrl(rid,p){const c=_fu[p];if(c&&Date.now()-c.t<240000)return c.u;const j=await cf({action:'sign',request_id:rid,path:p});if(!j.url)return null;_fu[p]={u:j.url,t:Date.now()};return j.url}
 async function upFile(rid,f){const ext=(f.name.split('.').pop()||'bin').toLowerCase();const j=await cf({action:'upload',request_id:rid,ext});if(!j.token)return null;const{error}=await sb.storage.from('chat-private').uploadToSignedUrl(j.path,j.token,f);return error?null:j.path}
 function hydrate(rid){document.querySelectorAll('a.fl').forEach(async a=>{const u=await fileUrl(rid,a.dataset.fp);if(!u)return;if(a.getAttribute('href')!==u)a.href=u;const i=a.querySelector('img');if(i&&i.getAttribute('src')!==u)i.src=u})}
-function fhtml(m){if(!m.file_path)return'';const c=_fu[m.file_path],u=c&&Date.now()-c.t<240000?c.u:'';const ext=(m.file_path.split('.').pop()||'').toLowerCase();const fp=esc(m.file_path);if(['png','jpg','jpeg','gif','webp'].includes(ext))return`<a class="fl" data-fp="${fp}" href="${u||'#'}" target="_blank"><img ${u?`src="${u}"`:''} style="max-width:180px;max-height:140px;min-width:40px;min-height:40px;border-radius:8px;display:block;margin-top:4px" alt=""></a>`;return`<a class="fl" data-fp="${fp}" href="${u||'#'}" target="_blank" style="display:inline-block;margin-top:4px">📎 ${esc(m.file_name||T('attachName'))}</a>`}
+function fhtml(m){if(!m.file_path)return'';const c=_fu[m.file_path],u=c&&Date.now()-c.t<240000?c.u:'';const ext=(m.file_path.split('.').pop()||'').toLowerCase();const fp=esc(m.file_path);if(['png','jpg','jpeg','gif','webp'].includes(ext))return`<a class="fl" data-fp="${fp}" href="${u||'#'}" target="_blank"><img ${u?`src="${u}"`:''} style="max-width:180px;max-height:140px;min-width:40px;min-height:40px;border-radius:8px;display:block;margin-top:4px" alt=""></a>`;const lab=AUDIO_EXT.test(m.file_path)?(LANG==='en'?'\u{1F50A} Trip details audio':'\u{1F50A} تفاصيل الرحلة الصوتية'):'\u{1F4CE} '+esc(m.file_name||T('attachName'));return`<a class="fl" data-fp="${fp}" href="${u||'#'}" target="_blank" style="display:inline-block;margin-top:4px">${lab}</a>`}
 function pickFile(inp){const f=inp.files[0];inp.value='';if(!f)return;if(f.size>5242880)return $('#e2').textContent=T('fileTooBig');window._pf=f;$('#fchip').innerHTML=`<span class="sm" style="display:inline-flex;align-items:center;gap:6px;background:#eef4ff;border-radius:8px;padding:4px 8px;margin-top:6px">📎 ${esc(f.name)} <a href="#" onclick="clearChip();return false" style="color:#c00">✕</a></span>`}
 function clearChip(){window._pf=null;const c=$('#fchip');if(c)c.innerHTML=''}
 async function reply(){const b=$('#rb').value.trim();const f=window._pf;if(!b&&!f)return;$('#rb').value='';clearChip();
